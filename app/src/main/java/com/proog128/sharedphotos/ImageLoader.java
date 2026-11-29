@@ -18,6 +18,7 @@ import com.drew.metadata.iptc.IptcDirectory;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -61,43 +62,7 @@ public class ImageLoader {
         }
 
         private static Matrix rotation(Metadata metadata) {
-            ExifIFD0Directory d = metadata.getDirectory(ExifIFD0Directory.class);
-            if(d == null) return new Matrix();
-
-            int orientation = 0;
-            try {
-                orientation = d.getInt(ExifIFD0Directory.TAG_ORIENTATION);
-            } catch (MetadataException e) {
-                orientation = 0;
-            }
-
-            Matrix m = new Matrix();
-            switch(orientation) {
-                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:
-                    m.setScale(-1, 1);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_180:
-                    m.setRotate(180);
-                    break;
-                case ExifInterface.ORIENTATION_FLIP_VERTICAL:
-                    m.setScale(1, -1);
-                    break;
-                case ExifInterface.ORIENTATION_TRANSPOSE:
-                    m.setRotate(90);
-                    m.postScale(-1, 1);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_90:
-                    m.setRotate(90);
-                    break;
-                case ExifInterface.ORIENTATION_TRANSVERSE:
-                    m.setRotate(90);
-                    m.postScale(1, -1);
-                    break;
-                case ExifInterface.ORIENTATION_ROTATE_270:
-                    m.setRotate(270);
-                    break;
-            }
-            return m;
+            return rotationMatrix(orientation(metadata));
         }
 
         public String getCaption() {
@@ -174,6 +139,115 @@ public class ImageLoader {
         options.inSampleSize = nextPowerOf2((int)Math.ceil(1.0 / scale));
         Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, options);
         return bmp;
+    }
+
+    /** EXIF orientation code (1-8), or 0 when there is no usable tag. */
+    public static int orientation(Metadata metadata) {
+        if (metadata == null) return 0;
+
+        ExifIFD0Directory d = metadata.getDirectory(ExifIFD0Directory.class);
+        if (d == null) return 0;
+
+        try {
+            return d.getInt(ExifIFD0Directory.TAG_ORIENTATION);
+        } catch (MetadataException e) {
+            return 0;
+        }
+    }
+
+    private static Matrix rotationMatrix(int orientation) {
+        Matrix m = new Matrix();
+        switch(orientation) {
+            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:
+                m.setScale(-1, 1);
+                break;
+            case ExifInterface.ORIENTATION_ROTATE_180:
+                m.setRotate(180);
+                break;
+            case ExifInterface.ORIENTATION_FLIP_VERTICAL:
+                m.setScale(1, -1);
+                break;
+            case ExifInterface.ORIENTATION_TRANSPOSE:
+                m.setRotate(90);
+                m.postScale(-1, 1);
+                break;
+            case ExifInterface.ORIENTATION_ROTATE_90:
+                m.setRotate(90);
+                break;
+            case ExifInterface.ORIENTATION_TRANSVERSE:
+                m.setRotate(90);
+                m.postScale(1, -1);
+                break;
+            case ExifInterface.ORIENTATION_ROTATE_270:
+                m.setRotate(270);
+                break;
+        }
+        return m;
+    }
+
+    public static Bitmap rotate(Bitmap bmp, int orientation) {
+        Matrix m = rotationMatrix(orientation);
+        if (m.isIdentity()) return bmp;
+        return Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+    }
+
+    /**
+     * Loads a server-provided thumbnail and rotates it using the full image's
+     * EXIF orientation. Such thumbnails usually have no metadata of their own.
+     */
+    public static Bitmap loadThumbnail(URL thumbnailUrl, URL fullImageUrl) {
+        try {
+            byte[] data = readBytes(thumbnailUrl, 4 * 1024 * 1024);
+            Bitmap bmp = safeDecode(data, 256);
+            if (bmp == null) return null;
+
+            int orientation = 0;
+            try {
+                orientation = orientation(ImageMetadataReader.readMetadata(new ByteArrayInputStream(data)));
+            } catch (Exception ignored) {
+            }
+            if (orientation == 0) {
+                orientation = readOrientation(fullImageUrl);
+            }
+            return rotate(bmp, orientation);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static int readOrientation(URL url) {
+        try {
+            // EXIF lives in the first APP1 segment; a small prefix is enough.
+            byte[] data = readBytes(url, 128 * 1024);
+            Metadata metadata = ImageMetadataReader.readMetadata(new ByteArrayInputStream(data));
+            return orientation(metadata);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static byte[] readBytes(URL url, int limit) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        try {
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setDoInput(true);
+            connection.connect();
+
+            InputStream input = connection.getInputStream();
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while (total < limit && (read = input.read(buffer, 0, Math.min(buffer.length, limit - total))) != -1) {
+                output.write(buffer, 0, read);
+                total += read;
+            }
+            input.close();
+            return output.toByteArray();
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public static Image load(URL url) {

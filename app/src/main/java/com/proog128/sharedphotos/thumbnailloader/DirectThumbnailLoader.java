@@ -47,7 +47,10 @@ public class DirectThumbnailLoader implements IThumbnailLoader {
                             if(fromExif_) {
                                 return ImageLoader.loadExifThumbnail(new URL(params[0].getThumbnailUrl().url)).getBitmap();
                             } else {
-                                return ImageLoader.load(new URL(params[0].getThumbnailUrl().url)).getBitmap();
+                                // Server thumbnails have no EXIF: use the full image's orientation.
+                                return ImageLoader.loadThumbnail(
+                                        new URL(params[0].getThumbnailUrl().url),
+                                        new URL(params[0].getContentUrl()));
                             }
                         } catch (Exception e) {
                             return null;
