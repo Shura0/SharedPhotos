@@ -16,6 +16,21 @@ A simple UPnP/DLNA image viewer for Android. Works best with [MiniDLNA](http://s
 * [metadata-extractor](https://drewnoakes.com/code/exif/)
 * [Cling](http://4thline.org/projects/cling/)
 
+## Building
+
+The project is updated to Android Gradle Plugin 9.2 / Gradle 9.4.1 and builds against
+SDK 36 (target SDK 36). A JDK 21 toolchain is configured for compilation; Android Studio
+or Gradle can also download it automatically if it isn't installed. The original
+`jcenter()` and `4thline.org/m2` repositories are gone, so Cling and Seamless are
+resolved from JitPack mirrors instead.
+
+```sh
+./gradlew assembleDebug
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+Use `assembleRelease` for an unsigned release APK.
+
 ## License
 
 GPLv3 License

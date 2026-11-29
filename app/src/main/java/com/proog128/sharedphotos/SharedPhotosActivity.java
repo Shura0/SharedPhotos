@@ -128,16 +128,15 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         // Handle presses on the action bar items
-        switch (item.getItemId()) {
-            case R.id.action_settings:
-                openSettingsDialog();
-                return true;
-            case R.id.action_info:
-                openInfoDialog();
-                return true;
-            default:
-                return super.onOptionsItemSelected(item);
+        int id = item.getItemId();
+        if (id == R.id.action_settings) {
+            openSettingsDialog();
+            return true;
+        } else if (id == R.id.action_info) {
+            openInfoDialog();
+            return true;
         }
+        return super.onOptionsItemSelected(item);
     }
 
     private void openSettingsDialog() {

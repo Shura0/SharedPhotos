@@ -1,35 +1,56 @@
-apply plugin: 'com.android.application'
+plugins {
+    id 'com.android.application'
+}
 
 repositories {
     mavenCentral()
-    maven {
-        url "http://4thline.org/m2"
-    }
     maven {
         url "https://jitpack.io"
     }
 }
 
+// 4thline.org's Maven repository is gone; Cling and its Seamless utilities are
+// now only available from JitPack builds of the upstream sources.
+configurations.all {
+    // Jetty 8's "orbit" Servlet artifact can't be consumed by modern AGP.
+    exclude group: 'org.eclipse.jetty.orbit', module: 'javax.servlet'
+
+    resolutionStrategy.dependencySubstitution {
+        ['util', 'http', 'xml', 'swing'].each { name ->
+            substitute module("org.seamless:seamless-$name") using module("com.github.4thline.seamless:seamless-$name:1.1.1")
+        }
+    }
+}
+
 android {
-    compileSdkVersion 30
-    buildToolsVersion '30.0.2'
+    namespace 'com.proog128.sharedphotos'
+    compileSdk 36
+
     defaultConfig {
         applicationId 'com.proog128.sharedphotos'
-        minSdkVersion 17
-        targetSdkVersion 30
-        versionCode 7
-        versionName '1.5'
+        minSdk 17
+        targetSdk 36
+        versionCode 8
+        versionName '1.6'
     }
+
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
-    productFlavors {
-    }
+
     packagingOptions {
-        exclude 'META-INF/beans.xml'
+        resources {
+            excludes += ['META-INF/beans.xml']
+        }
+    }
+
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
     }
 }
 
@@ -38,12 +59,13 @@ dependencies {
     implementation 'androidx.legacy:legacy-support-v4:1.0.0'
     implementation 'androidx.appcompat:appcompat:1.2.0'
     implementation 'androidx.leanback:leanback:1.1.0-alpha04'
-    implementation 'com.github.chrisbanes:PhotoView:2.3.+'
-    implementation 'com.drewnoakes:metadata-extractor:2.7.+'
-    implementation 'org.fourthline.cling:cling-core:2.1.1'
-    implementation 'org.fourthline.cling:cling-support:2.1.1'
+    implementation 'com.github.chrisbanes:PhotoView:2.3.0'
+    implementation 'com.drewnoakes:metadata-extractor:2.7.2'
+    implementation 'com.github.jetopto1.cling:cling-core:1.0.0'
+    implementation 'com.github.jetopto1.cling:cling-support:1.0.0'
     implementation 'org.eclipse.jetty:jetty-server:8.1.8.v20121106'
     implementation 'org.eclipse.jetty:jetty-servlet:8.1.8.v20121106'
     implementation 'org.eclipse.jetty:jetty-client:8.1.8.v20121106'
+    implementation 'javax.servlet:javax.servlet-api:3.1.0'
     implementation 'org.slf4j:slf4j-jdk14:1.6.1'
 }
