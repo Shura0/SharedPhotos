@@ -14,7 +14,10 @@ import com.proog128.sharedphotos.filesystem.IListTaskListener;
 import com.proog128.sharedphotos.filesystem.IPath;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
 
@@ -74,6 +77,16 @@ public class PathLoader extends Loader<LoaderResult> {
             observer_.stop();
             observer_ = null;
         }
+    }
+
+    private static boolean isReverseSortFolder(IPath path) {
+        if (path == null) return false;
+
+        String name = path.getLastElementName().trim().toLowerCase(Locale.ROOT);
+        return name.equals("date taken") || name.equals("all pictures")
+                || name.equals("all images") || name.equals("all photos")
+                || name.equals("дата съемки") || name.equals("дата съёмки")
+                || name.equals("все фотографии") || name.equals("все изображения");
     }
 
     private class PathObserver implements IDeviceServiceListener, IListTaskListener {
@@ -181,7 +194,15 @@ public class PathLoader extends Loader<LoaderResult> {
         public void onSuccess(IPath parent, IPath[] paths, int totalMatches) {
             synchronized (mutex_) {
                 timeoutTimer_.cancel();
-                for (IPath path : paths) {
+
+                // MiniDLNA returns these virtual collections oldest-first; show them
+                // newest-first. Reversing here keeps the cached server order intact.
+                List<IPath> ordered = new ArrayList<IPath>(Arrays.asList(paths));
+                if (isReverseSortFolder(parent)) {
+                    Collections.reverse(ordered);
+                }
+
+                for (IPath path : ordered) {
                     if(ignoreCollections_ && path.isCollection())
                         continue;
                     paths_.add(path);

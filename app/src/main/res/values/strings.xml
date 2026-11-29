@@ -10,6 +10,10 @@
 
     <string name="menu_settings">Settings</string>
     <string name="menu_info">Info</string>
+    <string name="download_image">Download image to gallery</string>
+    <string name="download_success">Image saved to gallery</string>
+    <string name="download_error">Could not download image</string>
+    <string name="download_permission_required">Storage permission is required to save images on this device</string>
 
     <string name="pref_auto_rotate">Auto-rotate screen</string>
     <string name="pref_auto_rotate_summary">Enable automatic screen rotation.</string>

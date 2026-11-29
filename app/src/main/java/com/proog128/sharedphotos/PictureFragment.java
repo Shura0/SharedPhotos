@@ -1,12 +1,20 @@
 package com.proog128.sharedphotos;
 
+import android.Manifest;
 import android.app.UiModeManager;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.os.AsyncTask;
+import android.os.Build;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
+import android.widget.ImageButton;
+import android.widget.Toast;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.loader.app.LoaderManager;
 import androidx.loader.content.Loader;
@@ -24,9 +32,12 @@ import com.github.chrisbanes.photoview.PhotoViewAttacher;
 import static android.content.Context.UI_MODE_SERVICE;
 
 public class PictureFragment extends Fragment implements LoaderManager.LoaderCallbacks<ImageLoader.Image> {
+    private static final int REQUEST_STORAGE_PERMISSION = 42;
+
     private IPath path_;
     private ImageView image_;
     private ProgressBar progress_;
+    private ImageButton downloadButton_;
     private PhotoViewAttacher attacher_;
     private TextView caption_;
     private int orientation_ = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
@@ -57,6 +68,15 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
         image_ = (ImageView) rootView.findViewById(R.id.image);
         progress_ = (ProgressBar) rootView.findViewById(R.id.progress);
         attacher_ = new PhotoViewAttacher(image_);
+
+        downloadButton_ = (ImageButton) rootView.findViewById(R.id.download);
+        downloadButton_.setEnabled(false);
+        downloadButton_.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                downloadImage();
+            }
+        });
 
         getLoaderManager().initLoader(0, null, this);
 
@@ -90,6 +110,7 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
         image_.setImageBitmap(bmp);
         caption_.setText(subtitlesEnabled() ? img.getCaption() : "");
         attacher_.update();
+        downloadButton_.setEnabled(true);
 
         updateOrientation();
     }
@@ -100,6 +121,61 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
         image_.setImageBitmap(null);
         caption_.setText("");
         attacher_.update();
+        downloadButton_.setEnabled(false);
+    }
+
+    private void downloadImage() {
+        if (path_ == null || !path_.isFile()) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(getActivity(), Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                    REQUEST_STORAGE_PERMISSION);
+            return;
+        }
+
+        new DownloadTask(getActivity()).execute(path_);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQUEST_STORAGE_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                downloadImage();
+            } else {
+                Toast.makeText(getActivity(), R.string.download_permission_required, Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    private static class DownloadTask extends AsyncTask<IPath, Void, Boolean> {
+        private final Context context_;
+
+        DownloadTask(Context context) {
+            context_ = context.getApplicationContext();
+        }
+
+        @Override
+        protected Boolean doInBackground(IPath... paths) {
+            try {
+                IPath path = paths[0];
+                ImageDownloader.download(context_, path.getContentUrl(), path.getLastElementName());
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @Override
+        protected void onPostExecute(Boolean success) {
+            Toast.makeText(context_, success ? R.string.download_success : R.string.download_error,
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void updateOrientation() {

@@ -9,6 +9,8 @@ A simple UPnP/DLNA image viewer for Android. Works best with [MiniDLNA](http://s
 * Supports Immersive Mode
 * Shows IPTC description as subtitle
 * Automatic screen rotation to show as much content as possible
+* Newest-first order in the "Date taken" and "All pictures" collections
+* Download button in the full-screen view saves the original image to the device gallery
 
 ## Requirements
 

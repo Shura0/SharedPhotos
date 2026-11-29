@@ -30,4 +30,16 @@
         android:layout_marginLeft="48dp"
         android:layout_marginRight="48dp"
         style="@style/ImageCaptionOverlayText"/>
+
+    <ImageButton
+        android:id="@+id/download"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentRight="true"
+        android:layout_margin="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/download_image"
+        android:src="@android:drawable/stat_sys_download"
+        android:tint="@android:color/white" />
 </RelativeLayout>
