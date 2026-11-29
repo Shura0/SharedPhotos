@@ -12,6 +12,7 @@ import com.drew.metadata.Directory;
 import com.drew.metadata.Metadata;
 import com.drew.metadata.MetadataException;
 import com.drew.metadata.exif.ExifIFD0Directory;
+import com.drew.metadata.exif.ExifSubIFDDirectory;
 import com.drew.metadata.exif.ExifThumbnailDirectory;
 import com.drew.metadata.iptc.IptcDirectory;
 
@@ -192,46 +193,80 @@ public class ImageLoader {
     }
 
     /**
-     * Loads a server-provided thumbnail and rotates it using the full image's
-     * EXIF orientation. Such thumbnails usually have no metadata of their own.
+     * Loads a server-provided thumbnail. The original image's EXIF determines
+     * the desired orientation, but some thumbnails are already rotated, so the
+     * aspect ratio is used to avoid rotating them twice.
      */
     public static Bitmap loadThumbnail(URL thumbnailUrl, URL fullImageUrl) {
         try {
-            byte[] data = readBytes(thumbnailUrl, 4 * 1024 * 1024);
-            Bitmap bmp = safeDecode(data, 256);
+            Bitmap bmp = safeDecode(readBytes(thumbnailUrl, 4 * 1024 * 1024), 256);
             if (bmp == null) return null;
 
-            int orientation = 0;
-            try {
-                orientation = orientation(ImageMetadataReader.readMetadata(new ByteArrayInputStream(data)));
-            } catch (Exception ignored) {
+            Metadata fullMetadata = readMetadata(fullImageUrl, 128 * 1024);
+            if (fullMetadata != null && orientation(fullMetadata) != 0) {
+                int orientation = orientation(fullMetadata);
+                if (needsThumbnailRotation(bmp, fullMetadata, orientation)) {
+                    bmp = rotate(bmp, orientation);
+                }
             }
-            if (orientation == 0) {
-                orientation = readOrientation(fullImageUrl);
-            }
-            return rotate(bmp, orientation);
+            return bmp;
         } catch (Exception e) {
             return null;
         }
     }
 
-    private static int readOrientation(URL url) {
+    private static Metadata readMetadata(URL url, int limit) {
         try {
-            // EXIF lives in the first APP1 segment; a small prefix is enough.
-            byte[] data = readBytes(url, 128 * 1024);
-            Metadata metadata = ImageMetadataReader.readMetadata(new ByteArrayInputStream(data));
-            return orientation(metadata);
+            // EXIF lives in the first APP1 segment. Ask the server for just that
+            // prefix so loading a grid doesn't download full images.
+            return ImageMetadataReader.readMetadata(
+                    new ByteArrayInputStream(readBytes(url, limit, true)));
         } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static int imageDimension(Metadata metadata, int tag) {
+        if (metadata == null) return 0;
+        ExifSubIFDDirectory directory = metadata.getDirectory(ExifSubIFDDirectory.class);
+        if (directory == null) return 0;
+        try {
+            return directory.getInt(tag);
+        } catch (MetadataException e) {
             return 0;
         }
     }
 
+    /**
+     * A 90/180 degree rotation is visible in the aspect ratio. If the thumbnail
+     * already matches the oriented original, it must not be rotated again.
+     */
+    private static boolean needsThumbnailRotation(Bitmap thumbnail, Metadata full, int orientation) {
+        if (orientation == 0 || orientation == 1) return false;
+        if (orientation == 2 || orientation == 3 || orientation == 4) return true;
+
+        int width = imageDimension(full, ExifSubIFDDirectory.TAG_EXIF_IMAGE_WIDTH);
+        int height = imageDimension(full, ExifSubIFDDirectory.TAG_EXIF_IMAGE_HEIGHT);
+        if (width <= 0 || height <= 0) return true;
+
+        boolean thumbnailLandscape = thumbnail.getWidth() > thumbnail.getHeight();
+        boolean orientedLandscape = height > width; // 90/270 swaps the axes
+        return thumbnailLandscape != orientedLandscape;
+    }
+
     private static byte[] readBytes(URL url, int limit) throws IOException {
+        return readBytes(url, limit, false);
+    }
+
+    private static byte[] readBytes(URL url, int limit, boolean range) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         try {
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(30000);
             connection.setDoInput(true);
+            if (range) {
+                connection.setRequestProperty("Range", "bytes=0-" + (limit - 1));
+            }
             connection.connect();
 
             InputStream input = connection.getInputStream();
@@ -313,7 +348,13 @@ public class ImageLoader {
                 return null;
             }
 
-            return new Image(bmp, metadata);
+            // Some cameras embed an already-rotated thumbnail. Rotate only when
+            // it does not match the oriented original's aspect ratio.
+            int orientation = orientation(metadata);
+            if (needsThumbnailRotation(bmp, metadata, orientation)) {
+                bmp = rotate(bmp, orientation);
+            }
+            return new Image(bmp, null);
         } catch (Exception e) {
             return null;
         } finally {

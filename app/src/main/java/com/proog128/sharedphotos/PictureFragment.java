@@ -66,6 +66,9 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
         caption_ = (TextView) rootView.findViewById(R.id.caption);
 
         image_ = (ImageView) rootView.findViewById(R.id.image);
+        // PhotoViewAttacher drives zoom through the image matrix; ImageView's
+        // default FIT_CENTER would ignore that matrix.
+        image_.setScaleType(ImageView.ScaleType.MATRIX);
         progress_ = (ProgressBar) rootView.findViewById(R.id.progress);
         attacher_ = new PhotoViewAttacher(image_);
 
