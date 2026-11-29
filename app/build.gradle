@@ -28,10 +28,10 @@ android {
 
     defaultConfig {
         applicationId 'com.proog128.sharedphotos'
-        minSdk 17
+        minSdk 21
         targetSdk 36
-        versionCode 8
-        versionName '1.6'
+        versionCode 9
+        versionName '1.7'
     }
 
     buildTypes {
@@ -58,6 +58,8 @@ dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation 'androidx.legacy:legacy-support-v4:1.0.0'
     implementation 'androidx.appcompat:appcompat:1.2.0'
+    // Required for OnBackPressedCallback to work with Android 16's predictive back.
+    implementation 'androidx.activity:activity:1.10.1'
     implementation 'androidx.leanback:leanback:1.1.0-alpha04'
     implementation 'com.github.chrisbanes:PhotoView:2.3.0'
     implementation 'com.drewnoakes:metadata-extractor:2.7.2'

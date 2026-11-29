@@ -11,6 +11,7 @@ import android.net.http.HttpResponseCache;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.preference.PreferenceManager;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -70,6 +71,15 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
         gridView_.setAdapter(adapter_);
 
         gridView_.setOnItemClickListener(this);
+
+        // Android 16's predictive back gesture no longer calls onBackPressed(),
+        // so folder navigation is handled through OnBackPressedDispatcher.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                navigateUp();
+            }
+        });
 
         if(savedInstanceState != null) {
             Object path = savedInstanceState.getSerializable("path");
@@ -247,11 +257,10 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
         }
     }
 
-    @Override
-    public void onBackPressed() {
+    private void navigateUp() {
         if(currentPath_ == null ||
            (fs_ != null && currentPath_.equals(fs_.getRootPath()))) {
-            super.onBackPressed();
+            finish();
             return;
         }
 
