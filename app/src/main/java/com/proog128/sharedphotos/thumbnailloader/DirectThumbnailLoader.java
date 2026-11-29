@@ -46,12 +46,15 @@ public class DirectThumbnailLoader implements IThumbnailLoader {
                         try {
                             if(fromExif_) {
                                 return ImageLoader.loadExifThumbnail(new URL(params[0].getThumbnailUrl().url)).getBitmap();
-                            } else {
-                                // Server thumbnails have no EXIF: use the full image's orientation.
-                                return ImageLoader.loadThumbnail(
-                                        new URL(params[0].getThumbnailUrl().url),
-                                        new URL(params[0].getContentUrl()));
                             }
+
+                            URL thumbUrl = new URL(params[0].getThumbnailUrl().url);
+                            if (params[0].isFile()) {
+                                // Server thumbnails have no EXIF: use the full image's orientation.
+                                return ImageLoader.loadThumbnail(thumbUrl, new URL(params[0].getContentUrl()));
+                            }
+                            // Device/collection icons have no full image to read.
+                            return ImageLoader.loadThumbnail(thumbUrl);
                         } catch (Exception e) {
                             return null;
                         }

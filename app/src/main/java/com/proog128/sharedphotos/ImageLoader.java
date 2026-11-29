@@ -192,6 +192,23 @@ public class ImageLoader {
         return Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
     }
 
+    /** Loads a thumbnail that has no associated full image (e.g. a device icon). */
+    public static Bitmap loadThumbnail(URL thumbnailUrl) {
+        try {
+            byte[] data = readBytes(thumbnailUrl, 4 * 1024 * 1024);
+            Bitmap bmp = safeDecode(data, 256);
+            if (bmp == null) return null;
+            Metadata metadata = null;
+            try {
+                metadata = ImageMetadataReader.readMetadata(new ByteArrayInputStream(data));
+            } catch (Exception ignored) {
+            }
+            return rotate(bmp, orientation(metadata));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /**
      * Loads a server-provided thumbnail. The original image's EXIF determines
      * the desired orientation, but some thumbnails are already rotated, so the
