@@ -21,6 +21,12 @@
     <string name="pref_subtitle">Enable subtitles</string>
     <string name="pref_subtitle_summary">Show image description stored in IPTC metadata as subtitle.</string>
 
+    <string name="pref_show_date">Show date</string>
+    <string name="pref_show_date_summary">Show the date the photo was taken (EXIF metadata) under the picture.</string>
+
+    <string name="pref_show_filename">Show file name</string>
+    <string name="pref_show_filename_summary">Show the file name under the picture.</string>
+
     <string name="pref_thumbnail_size">Thumbnail size</string>
     <string name="pref_thumbnail_size_default">1.0</string>
 </resources>

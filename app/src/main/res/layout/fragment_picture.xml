@@ -18,15 +18,42 @@
         style="@android:style/Widget.Holo.ProgressBar.Large"
         android:layout_centerInParent="true"/>
 
-    <TextView
+    <LinearLayout
+        android:id="@+id/overlay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:id="@+id/caption"
         android:layout_alignParentBottom="true"
-        android:layout_alignParentRight="false"
-        android:gravity="center_horizontal"
-        android:textSize="26dp"
-        style="@style/ImageCaptionOverlayText"/>
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:id="@+id/caption"
+            android:gravity="center_horizontal"
+            android:textSize="26dp"
+            style="@style/ImageCaptionOverlayText"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:id="@+id/date"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:visibility="gone"
+            style="@style/ImageDateOverlayText"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:id="@+id/filename"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:visibility="gone"
+            style="@style/ImageFilenameOverlayText"/>
+    </LinearLayout>
 
     <ImageButton
         android:id="@+id/download"

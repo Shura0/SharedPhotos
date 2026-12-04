@@ -40,6 +40,9 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
     private ImageButton downloadButton_;
     private PhotoViewAttacher attacher_;
     private TextView caption_;
+    private TextView date_;
+    private TextView fileName_;
+    private ImageLoader.Image loaded_;
     private int orientation_ = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 
     public void setUrl(IPath path) {
@@ -64,6 +67,8 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
         ViewGroup rootView = (ViewGroup) inflater.inflate(R.layout.fragment_picture, container, false);
 
         caption_ = (TextView) rootView.findViewById(R.id.caption);
+        date_ = (TextView) rootView.findViewById(R.id.date);
+        fileName_ = (TextView) rootView.findViewById(R.id.filename);
 
         image_ = (ImageView) rootView.findViewById(R.id.image);
         // PhotoViewAttacher drives zoom through the image matrix; ImageView's
@@ -111,7 +116,8 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
         }
 
         image_.setImageBitmap(bmp);
-        caption_.setText(subtitlesEnabled() ? img.getCaption() : "");
+        loaded_ = img;
+        applyOverlays();
         attacher_.update();
         downloadButton_.setEnabled(true);
 
@@ -122,9 +128,40 @@ public class PictureFragment extends Fragment implements LoaderManager.LoaderCal
     public void onLoaderReset(Loader<ImageLoader.Image> loader) {
         progress_.setVisibility(View.GONE);
         image_.setImageBitmap(null);
+        loaded_ = null;
         caption_.setText("");
+        date_.setText("");
+        fileName_.setText("");
         attacher_.update();
         downloadButton_.setEnabled(false);
+    }
+
+    private void applyOverlays() {
+        Context context = getActivity();
+        if(context == null) {
+            return;
+        }
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext());
+
+        boolean hasImage = loaded_ != null;
+
+        setOverlayText(caption_, hasImage && subtitlesEnabled() ? loaded_.getCaption() : "");
+
+        boolean showDate = prefs.getBoolean(SettingsActivity.KEY_PREF_SHOW_DATE, true);
+        setOverlayText(date_, hasImage && showDate ? loaded_.getDate() : "");
+
+        boolean showFilename = prefs.getBoolean(SettingsActivity.KEY_PREF_SHOW_FILENAME, true);
+        setOverlayText(fileName_, showFilename && path_ != null ? path_.getLastElementName() : "");
+    }
+
+    private static void setOverlayText(TextView view, String text) {
+        if(text == null || text.isEmpty()) {
+            view.setText("");
+            view.setVisibility(View.GONE);
+        } else {
+            view.setText(text);
+            view.setVisibility(View.VISIBLE);
+        }
     }
 
     private void downloadImage() {

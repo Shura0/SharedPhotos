@@ -34,6 +34,7 @@ public class ImageLoader {
         private Bitmap bmp_;
         private Metadata metadata_;
         private String caption_ = "";
+        private String date_ = "";
 
         public Image(Bitmap bmp, Metadata metadata) {
             Matrix matrix = new Matrix();
@@ -55,6 +56,8 @@ public class ImageLoader {
                 if(d != null) {
                     caption_ = d.getString(IptcDirectory.TAG_CAPTION);
                 }
+
+                date_ = pictureDate(metadata);
             }
         }
 
@@ -68,6 +71,60 @@ public class ImageLoader {
 
         public String getCaption() {
             return caption_;
+        }
+
+        /** Date the photo was taken, formatted as dd.mm.yyyy, or "" when no EXIF date exists. */
+        public String getDate() {
+            return date_;
+        }
+
+        private static String pictureDate(Metadata metadata) {
+            String raw = exifDateTime(metadata);
+            if(raw == null) {
+                return "";
+            }
+
+            // EXIF stores date and time as "yyyy:mm:dd hh:mm:ss".
+            String[] parts = raw.substring(0, Math.min(10, raw.length())).split(":");
+            if(parts.length < 3 || !isAllDigits(parts[0]) || !isAllDigits(parts[1]) || !isAllDigits(parts[2])) {
+                return "";
+            }
+            return parts[2] + "." + parts[1] + "." + parts[0];
+        }
+
+        private static String exifDateTime(Metadata metadata) {
+            ExifSubIFDDirectory subIfd = metadata.getDirectory(ExifSubIFDDirectory.class);
+            if(subIfd != null) {
+                for(int tag : new int[]{ExifSubIFDDirectory.TAG_DATETIME_ORIGINAL,
+                                        ExifSubIFDDirectory.TAG_DATETIME_DIGITIZED}) {
+                    String s = subIfd.getString(tag);
+                    if(s != null && !s.trim().isEmpty()) {
+                        return s.trim();
+                    }
+                }
+            }
+
+            ExifIFD0Directory ifd0 = metadata.getDirectory(ExifIFD0Directory.class);
+            if(ifd0 != null) {
+                String s = ifd0.getString(ExifIFD0Directory.TAG_DATETIME);
+                if(s != null && !s.trim().isEmpty()) {
+                    return s.trim();
+                }
+            }
+
+            return null;
+        }
+
+        private static boolean isAllDigits(String s) {
+            if(s.isEmpty()) {
+                return false;
+            }
+            for(int i = 0; i < s.length(); i++) {
+                if(!Character.isDigit(s.charAt(i))) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 

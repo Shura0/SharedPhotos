@@ -11,6 +11,8 @@ A simple UPnP/DLNA image viewer for Android. Works best with [MiniDLNA](http://s
 * Album view with thumbnails extracted from EXIF metadata (thumbnails follow the original photo's EXIF orientation)
 * Supports Immersive Mode
 * Shows IPTC description as subtitle
+* EXIF capture date (dd.mm.yyyy) and filename shown under the picture, each can be
+  turned on/off in Settings ("Show date" / "Show file name")
 * Pinch and double-tap zoom in the full-screen view
 * Automatic screen rotation to show as much content as possible
 * Newest-first order in the "Date taken" and "All pictures" collections
