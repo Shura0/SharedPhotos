@@ -5,6 +5,9 @@ A simple UPnP/DLNA image viewer for Android. Works best with [MiniDLNA](http://s
 ## Features
 
 * Displays JPEG images stored on a UPnP/DLNA server
+* Picking a server goes straight to the photos — the top-level "Pictures / Video / Audio"
+  selection level is skipped by automatically entering the picture container (falls back
+  to browsing the root if no picture container can be identified)
 * Album view with thumbnails extracted from EXIF metadata (thumbnails follow the original photo's EXIF orientation)
 * Supports Immersive Mode
 * Shows IPTC description as subtitle
