@@ -16,6 +16,7 @@ A simple UPnP/DLNA image viewer for Android. Works best with [MiniDLNA](http://s
 * Pinch and double-tap zoom in the full-screen view
 * Automatic screen rotation to show as much content as possible
 * Newest-first order in the "Date taken" and "All pictures" collections
+* File name filter in the grid view — the search button opens a filter row in the header
 * Download button in the full-screen view saves the original image to the device gallery
 
 ## Requirements

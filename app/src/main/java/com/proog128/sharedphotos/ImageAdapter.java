@@ -23,6 +23,7 @@ import com.proog128.sharedphotos.thumbnailloader.ThumbnailLoaderFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -30,7 +31,9 @@ import java.util.concurrent.TimeUnit;
 
 public class ImageAdapter extends BaseAdapter {
     private Context context_;
+    private ArrayList<Item> allItems_ = new ArrayList<Item>();
     private ArrayList<Item> items_ = new ArrayList<Item>();
+    private String filter_ = "";
 
     private LayoutInflater inflater_;
 
@@ -44,17 +47,54 @@ public class ImageAdapter extends BaseAdapter {
     }
 
     public void clear() {
+        allItems_.clear();
         items_.clear();
         notifyDataSetChanged();
     }
 
     public void addAll(Collection<IPath> paths, IPath parent, IFilesystem fs) {
-        items_.ensureCapacity(paths.size());
+        allItems_.ensureCapacity(allItems_.size() + paths.size());
         for(IPath p : paths) {
             IThumbnailLoader thumbnailLoader = ThumbnailLoaderFactory.make(parent.concat(p), EXECUTOR, context_.getResources(), fs);
-            items_.add(new Item(p, thumbnailLoader));
+            allItems_.add(new Item(p, thumbnailLoader));
         }
+        rebuildShownItems();
         notifyDataSetChanged();
+    }
+
+    /**
+     * Restricts the grid to files whose name contains the given text
+     * (case-insensitive). An empty filter shows everything again.
+     */
+    public void setFilter(String filter) {
+        if(filter == null) {
+            filter = "";
+        }
+        if(filter.equals(filter_)) {
+            return;
+        }
+        filter_ = filter;
+        rebuildShownItems();
+        notifyDataSetChanged();
+    }
+
+    private void rebuildShownItems() {
+        String needle = filter_.trim().toLowerCase(Locale.ROOT);
+        items_.clear();
+        if(needle.isEmpty()) {
+            items_.addAll(allItems_);
+            return;
+        }
+        for(Item item : allItems_) {
+            IPath path = item.getPath();
+            if(!path.isFile()) {
+                continue;
+            }
+            String name = path.getLastElementName().toLowerCase(Locale.ROOT);
+            if(name.contains(needle)) {
+                items_.add(item);
+            }
+        }
     }
 
     @Override

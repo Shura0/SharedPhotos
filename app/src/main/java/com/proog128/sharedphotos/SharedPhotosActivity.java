@@ -11,15 +11,20 @@ import android.net.http.HttpResponseCache;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.preference.PreferenceManager;
+import android.text.Editable;
+import android.text.TextWatcher;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
 import android.widget.AdapterView;
+import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -41,6 +46,8 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
     private GridView gridView_;
     private ImageAdapter adapter_;
     private ProgressBar progress_;
+    private View searchBar_;
+    private EditText searchField_;
 
     private CachedFilesystemFactory fsFactory_;
     private IFilesystemService fsService_;
@@ -67,6 +74,29 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
         adapter_ = new ImageAdapter(getApplicationContext());
 
         progress_ = (ProgressBar) findViewById(R.id.progress);
+
+        searchBar_ = findViewById(R.id.search_bar);
+        searchField_ = (EditText) findViewById(R.id.search_text);
+
+        // Android 15+ enforces edge-to-edge; AppCompat can then place the
+        // content frame behind the status/action bar. Keep the content padded
+        // clear of the header. Insets often arrive after the first layout
+        // pass, so re-evaluate on every layout instead of measuring once.
+        fixHeaderOverlap();
+        searchField_.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                adapter_.setFilter(s.toString());
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
 
         gridView_.setAdapter(adapter_);
 
@@ -136,6 +166,17 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem search = menu.findItem(R.id.action_search);
+        if(search != null) {
+            boolean atDeviceRoot = fs_ == null || currentPath_ == null ||
+                                   currentPath_.equals(fs_.getRootPath());
+            search.setVisible(!atDeviceRoot);
+        }
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         // Handle presses on the action bar items
         int id = item.getItemId();
@@ -145,8 +186,102 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
         } else if (id == R.id.action_info) {
             openInfoDialog();
             return true;
+        } else if (id == R.id.action_search) {
+            toggleFilter();
+            return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    // Safety net for devices where AppCompat does not inset the content frame
+    // below the action bar (the bar then covers the top of the content).
+    // Measures the actual overlap and pads it away; a no-op when layout is fine.
+    private void fixHeaderOverlap() {
+        final View root = findViewById(R.id.content);
+        final View bar = findByClassName(getWindow().getDecorView(),
+                "androidx.appcompat.widget.ActionBarContainer");
+        if (root == null || bar == null) {
+            return;
+        }
+
+        View.OnLayoutChangeListener reapply = new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                applyHeaderPadding(root, bar);
+            }
+        };
+        root.addOnLayoutChangeListener(reapply);
+        bar.addOnLayoutChangeListener(reapply);
+        applyHeaderPadding(root, bar);
+    }
+
+    private void applyHeaderPadding(View root, View bar) {
+        int top = 0;
+        if (bar.getVisibility() == View.VISIBLE) {
+            int[] barPos = new int[2];
+            int[] rootPos = new int[2];
+            bar.getLocationOnScreen(barPos);
+            root.getLocationOnScreen(rootPos);
+
+            int overlap = (barPos[1] + bar.getHeight()) - rootPos[1];
+            if (overlap > 0) {
+                top = overlap;
+            }
+        }
+
+        // Padding does not move the root itself, so recomputation converges.
+        if (root.getPaddingTop() != top) {
+            root.setPadding(root.getPaddingLeft(), top,
+                    root.getPaddingRight(), root.getPaddingBottom());
+        }
+    }
+
+    private static View findByClassName(View view, String className) {
+        if (view.getClass().getName().equals(className)) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findByClassName(group.getChildAt(i), className);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    // The filter input occupies a second row in the header, doubling its height.
+    // Tapping the search button shows or hides that row.
+    private void toggleFilter() {
+        if(searchBar_.getVisibility() == View.VISIBLE) {
+            hideFilter();
+        } else {
+            showFilter();
+        }
+    }
+
+    private void showFilter() {
+        searchBar_.setVisibility(View.VISIBLE);
+        searchField_.requestFocus();
+
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if(imm != null) {
+            imm.showSoftInput(searchField_, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private void hideFilter() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if(imm != null) {
+            imm.hideSoftInputFromWindow(searchField_.getWindowToken(), 0);
+        }
+
+        searchBar_.setVisibility(View.GONE);
+        searchField_.setText("");
+        adapter_.setFilter("");
     }
 
     private void openSettingsDialog() {
@@ -212,6 +347,13 @@ public class SharedPhotosActivity extends AppCompatActivity implements LoaderMan
         if(state_.get(currentPath_.toString()) != null) {
             gridView_.onRestoreInstanceState(state_.get(currentPath_.toString()));
             state_.remove(currentPath_.toString());
+        }
+
+        // The filter is only meaningful inside a device listing. When we are back
+        // at the device root, drop it and hide the input row.
+        invalidateOptionsMenu();
+        if(fs_ != null && currentPath_ != null && currentPath_.equals(fs_.getRootPath())) {
+            hideFilter();
         }
     }
 
